@@ -8,5 +8,5 @@ data class ListScreenListItem(
   val onClick: (id: String) -> Unit,
   val icon: ImageVector? = null,
   val subtext: String? = null,
-  var emphasize: Boolean? = false,
+  val emphasize: Boolean? = false,
   )

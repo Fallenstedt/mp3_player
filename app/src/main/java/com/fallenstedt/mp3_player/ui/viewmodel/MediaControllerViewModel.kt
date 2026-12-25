@@ -10,6 +10,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import com.fallenstedt.mp3_player.services.MetadataService
@@ -46,6 +47,23 @@ class MediaControllerViewModel : ViewModel() {
   fun setMediaController(mediaController: MediaController) {
     _mediaController = mediaController
     _mediaController.addListener(mediaPlayerListeners)
+    restorePlaylist()
+  }
+
+  /**
+   * Music keeps playing in a service after the app is closed, so there may already be a playlist
+   * when the app is opened again.
+   */
+  private fun restorePlaylist() {
+    updatePlaylist(List(mediaController.mediaItemCount) { index ->
+      createListItem(index, mediaController.getMediaItemAt(index).mediaMetadata)
+    })
+
+    val (title, artist, album) = getSongInfo(mediaController)
+    updateCurrentPlayingSong(title, album, artist)
+
+    sliderPosition = mediaController.currentPosition.toFloat()
+    mediaPlayerListeners.onIsPlayingChanged(mediaController.isPlaying)
   }
 
   fun seekTo(position: Long) {
@@ -69,7 +87,6 @@ class MediaControllerViewModel : ViewModel() {
           if (!isStartIndexValid(listScreenListItems, startIndex)) {
             index = 0
           }
-          listScreenListItems[index].emphasize = true
           updatePlaylist(listScreenListItems)
 
           mediaController.clearMediaItems()
@@ -163,16 +180,10 @@ class MediaControllerViewModel : ViewModel() {
   }
 
   private fun emphasizeNextSong(currentState: MediaUIState): List<ListScreenListItem> {
-    val stateCopy = currentState.copy()
-    val prevEmphasizeIndex = stateCopy.playlist.indexOfFirst { it.emphasize == true }
-    if (prevEmphasizeIndex > -1) {
-      stateCopy.playlist[prevEmphasizeIndex].emphasize = false
+    val currentIndex = mediaController.currentMediaItemIndex
+    return currentState.playlist.mapIndexed { index, item ->
+      item.copy(emphasize = index == currentIndex)
     }
-    val nextIndex = mediaController.currentMediaItemIndex
-    if (nextIndex > -1) {
-      stateCopy.playlist[nextIndex].emphasize = true
-    }
-    return stateCopy.playlist
   }
 
   private fun generateMediaItems(
@@ -189,21 +200,24 @@ class MediaControllerViewModel : ViewModel() {
         .setUri(file.toUri())
         .setMediaMetadata(metadata)
         .build()
-      val listScreenListItem = ListScreenListItem(
-        key = UUID.randomUUID().toString(),
-        text = metadata.title.toString(),
-        subtext = metadata.artist?.toString(),
-        onClick = {
-          mediaController.seekTo(index, 0)
-          mediaController.play()
-        }
-      )
 
       mediaItems.add(mediaItem)
-      listScreenListItems.add(listScreenListItem)
+      listScreenListItems.add(createListItem(index, metadata))
     }
 
     return Pair(mediaItems, listScreenListItems)
+  }
+
+  private fun createListItem(index: Int, metadata: MediaMetadata): ListScreenListItem {
+    return ListScreenListItem(
+      key = UUID.randomUUID().toString(),
+      text = metadata.title?.toString() ?: "",
+      subtext = metadata.artist?.toString(),
+      onClick = {
+        mediaController.seekTo(index, 0)
+        mediaController.play()
+      }
+    )
   }
 
   private fun updatePlaylist(items: List<ListScreenListItem>) {
