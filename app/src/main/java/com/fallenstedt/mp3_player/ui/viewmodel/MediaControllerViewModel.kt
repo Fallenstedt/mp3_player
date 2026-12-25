@@ -1,7 +1,6 @@
 package com.fallenstedt.mp3_player.ui.viewmodel
 
 import android.content.Context
-import android.media.MediaMetadataRetriever
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -11,9 +10,9 @@ import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
+import com.fallenstedt.mp3_player.services.MetadataService
 import com.fallenstedt.mp3_player.ui.components.list.ListScreenListItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -182,9 +181,10 @@ class MediaControllerViewModel : ViewModel() {
   ): Pair<List<MediaItem>, List<ListScreenListItem>> {
     val mediaItems = mutableListOf<MediaItem>()
     val listScreenListItems = mutableListOf<ListScreenListItem>()
+    val metadataService = MetadataService(context)
 
     files.forEachIndexed { index, file ->
-      val metadata = getMetadataFromFile(context, file)
+      val metadata = metadataService.getMetadata(file)
       val mediaItem = MediaItem.Builder()
         .setUri(file.toUri())
         .setMediaMetadata(metadata)
@@ -192,7 +192,7 @@ class MediaControllerViewModel : ViewModel() {
       val listScreenListItem = ListScreenListItem(
         key = UUID.randomUUID().toString(),
         text = metadata.title.toString(),
-        subtext = metadata.artist.toString(),
+        subtext = metadata.artist?.toString(),
         onClick = {
           mediaController.seekTo(index, 0)
           mediaController.play()
@@ -242,31 +242,6 @@ class MediaControllerViewModel : ViewModel() {
       duration = mediaController.duration.toFloat()
     }
 
-  }
-
-  private fun getMetadataFromFile(context: Context, file: File): MediaMetadata {
-    val retriever = MediaMetadataRetriever()
-    try {
-      retriever.setDataSource(context, file.toUri())
-
-      val title = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE) ?: file.name
-      val artist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
-      val album = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)
-      val trackNo = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)
-
-      return MediaMetadata.Builder()
-        .setTitle(title)
-        .setArtist(artist)
-        .setAlbumTitle(album)
-        .setTrackNumber(trackNo?.toInt())
-        .build()
-
-    } catch (e: Exception) {
-      Log.e("Mp3PlayerApp.MediaControllerViewModel", "Error extracting metadata: ${e.message}")
-      return MediaMetadata.EMPTY
-    } finally {
-      retriever.release()
-    }
   }
 
   private fun getSongInfo(mediaController: MediaController): Triple<String, String, String> {

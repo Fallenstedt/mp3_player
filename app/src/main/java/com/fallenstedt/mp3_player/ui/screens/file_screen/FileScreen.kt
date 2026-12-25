@@ -32,7 +32,8 @@ fun FileScreen(
           onItemClick(file.path)
         } else {
           Log.d("Mp3PlayerApp", "Clicked an audio file ${file.name}")
-          onSongSelect(fileService.getMusicFilesInDirectory(directory), files.indexOf(file))
+          val songs = fileService.getMusicFilesInDirectory(directory)
+          onSongSelect(songs, songs.indexOf(file))
         }
       }
     )
